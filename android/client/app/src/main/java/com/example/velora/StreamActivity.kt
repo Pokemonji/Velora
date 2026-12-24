@@ -1,6 +1,7 @@
 package com.example.velora
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -648,7 +649,7 @@ private class PreviewSurface(context: Context) : SurfaceView(context) {
     }
 }
 
-class StreamActivity : Activity(), SurfaceHolder.Callback {
+class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
     // RSP_FULLSCREEN_INPUT_V1
     private lateinit var preview: PreviewSurface
     private lateinit var rootPanel: LinearLayout
@@ -900,6 +901,18 @@ class StreamActivity : Activity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        onBackPressedDispatcher.addCallback(this) {
+            if (receiver != null || capabilityProbe != null) {
+                handleSessionBack()
+            } else {
+                isEnabled = false
+                try {
+                    this@StreamActivity.onBackPressedDispatcher.onBackPressed()
+                } finally {
+                    isEnabled = true
+                }
+            }
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.statusBarColor=UI_BG
         window.navigationBarColor=UI_BG
@@ -1469,15 +1482,14 @@ class StreamActivity : Activity(), SurfaceHolder.Callback {
         field.requestFocus();dialog.show()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
     }
-    @Deprecated("Use the fullscreen exit button on modern Android")
-    override fun onBackPressed() {
+    private fun handleSessionBack() {
         if(receiver==null && capabilityProbe!=null){stopReceiver();return}
         if(receiver!=null) {
             if(!overlayButton)openSessionMenu()
             else if(fullscreen)setFullscreen(false)
             else android.app.AlertDialog.Builder(this).setTitle("Disconnect from ${sessionLabel}?")
                 .setNegativeButton("Cancel",null).setPositiveButton("Disconnect"){_,_->stopReceiver()}.show()
-        } else super.onBackPressed()
+        }
     }
 
     private fun stopAudio() {
