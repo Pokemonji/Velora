@@ -16,7 +16,7 @@ Keep both network executables beside the launcher. The launcher selects one base
 
 ## Build the Android receiver
 
-Open `android/client` in Android Studio with Android SDK 37 and JDK 25 available. Connect an Android device running API 24 or later with USB debugging enabled. From that directory run `./gradlew :app:installDebug` or `.\gradlew.bat :app:installDebug` on Windows.
+Open `android/client` in Android Studio with Android SDK 37 and JDK 25 available. Connect an Android device running API 24 or later with USB debugging enabled. From that directory run `sh ./gradlew :app:installDebug` or `.\gradlew.bat :app:installDebug` on Windows.
 
 ## Pair and stream
 
