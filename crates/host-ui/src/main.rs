@@ -925,6 +925,7 @@ mod tests {
     #[test]
     fn includes_selected_quality_and_opt_in() {
         let mut opts=Options::default();
+        opts.phone = Ipv4Addr::new(100, 64, 0, 1).to_string(); // Synthetic peer for argument validation only
         assert!(!opts.arguments().unwrap().iter().any(|a| a == "--input"));
         opts.desktop=true;
         let args=opts.arguments().unwrap();
@@ -935,6 +936,7 @@ mod tests {
     #[test]
     fn profile_roundtrip_preserves_options() {
         let mut o=Options::default();
+        o.phone = Ipv4Addr::new(100, 64, 0, 1).to_string(); // Synthetic peer for argument validation only
         o.udp_video=true;o.desktop=true;o.fast_capture=false;o.preset(Resolution::P2160,90,30);o.port=48000;o.pcm=true;o.duration_minutes=5;o.adaptive=false;o.cursor=false;
         let p=Profile{name:"My Android".into(),options:o};
         assert_eq!(decode_profile(&encode_profile(&p)),Some(p.clone()));
@@ -960,8 +962,10 @@ mod tests {
         assert!(c.iter().any(|v|(v.1,v.2)==(1280,720)));
     }
     #[test]
-    fn rejects_public_address_and_lan_input() {
+    fn rejects_missing_public_and_lan_addresses() {
         let mut opts=Options::default();
+        assert!(opts.phone.is_empty());
+        assert!(opts.arguments().is_err());
         opts.phone="8.8.8.8".into();
         assert!(opts.arguments().is_err());
         opts.phone="192.168.1.10".into();
