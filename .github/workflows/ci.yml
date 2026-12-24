@@ -14,6 +14,27 @@ jobs:
       - run: cargo build --locked --release -p host --bin network_managed --bin network_udp
       - run: cargo build --locked --release -p velora-host-ui
       - run: cargo test --locked -p velora-host-ui
+      - name: Verify and stage Windows test build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path preview
+          foreach ($name in 'network_managed.exe','network_udp.exe','velora-host-ui.exe') {
+            $file = Get-Item "target/release/$name" -ErrorAction Stop
+            $bytes = [IO.File]::ReadAllBytes($file.FullName)
+            if ($bytes.Length -lt 512 -or [BitConverter]::ToUInt16($bytes,0) -ne 0x5A4D -or [BitConverter]::ToUInt32($bytes,[BitConverter]::ToInt32($bytes,60)) -ne 0x4550) { throw "Invalid PE file $name" }
+            Copy-Item $file.FullName preview/
+          }
+          Copy-Item LICENSE,README.md,SECURITY.md,docs/LICENSES.md,docs/rust-licenses.tsv preview/
+          Set-Location preview
+          Get-ChildItem -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: Velora-Windows-unsigned-test
+          path: preview/
+          if-no-files-found: error
+          retention-days: 14
   android:
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -28,3 +49,20 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v5
       - working-directory: android/client
         run: sh gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Verify and stage Android debug build
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          mkdir preview
+          cp android/client/app/build/outputs/apk/debug/app-debug.apk preview/Velora-debug.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$tools" verify --verbose preview/Velora-debug.apk
+          cp LICENSE README.md SECURITY.md docs/LICENSES.md docs/rust-licenses.tsv preview/
+          cd preview
+          sha256sum * > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: Velora-Android-debug-test
+          path: preview/
+          if-no-files-found: error
+          retention-days: 14
