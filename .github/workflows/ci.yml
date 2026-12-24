@@ -1,0 +1,32 @@
+name: Build and test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: rustup default stable
+      - run: cargo build --locked --release -p host --bin network_managed --bin network_udp
+      - run: cargo build --locked --release -p velora-host-ui
+      - run: cargo test --locked -p velora-host-ui
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/wrapper-validation@v4
+      - run: echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+      - run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - working-directory: android/client
+        run: sh gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
