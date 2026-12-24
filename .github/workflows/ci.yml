@@ -28,7 +28,7 @@ jobs:
           Copy-Item LICENSE,README.md,SECURITY.md,docs/LICENSES.md,docs/rust-licenses.tsv preview/
           Set-Location preview
           Get-ChildItem -File | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS -Encoding ascii
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: Velora-Windows-unsigned-test
@@ -59,10 +59,30 @@ jobs:
           cp LICENSE README.md SECURITY.md docs/LICENSES.md docs/rust-licenses.tsv preview/
           cd preview
           sha256sum * > SHA256SUMS
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           name: Velora-Android-debug-test
           path: preview/
           if-no-files-found: error
           retention-days: 14
+  verify-downloads:
+    needs: [windows, android]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: Velora-*-test
+          path: downloads
+      - name: Check both archives without executing them
+        working-directory: downloads
+        run: |
+          for dir in Velora-Windows-unsigned-test Velora-Android-debug-test; do
+            (cd "$dir" && sha256sum --strict -c SHA256SUMS)
+          done
+          for program in network_managed network_udp velora-host-ui; do
+            test -s "Velora-Windows-unsigned-test/$program.exe"
+          done
+          unzip -tq Velora-Android-debug-test/Velora-debug.apk
