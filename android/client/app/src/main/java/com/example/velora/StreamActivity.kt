@@ -1,7 +1,6 @@
 package com.example.velora
 
-import androidx.activity.ComponentActivity
-import androidx.activity.addCallback
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -649,7 +648,7 @@ private class PreviewSurface(context: Context) : SurfaceView(context) {
     }
 }
 
-class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
+class StreamActivity : Activity(), SurfaceHolder.Callback {
     // RSP_FULLSCREEN_INPUT_V1
     private lateinit var preview: PreviewSurface
     private lateinit var rootPanel: LinearLayout
@@ -901,17 +900,10 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        onBackPressedDispatcher.addCallback(this) {
-            if (receiver != null || capabilityProbe != null) {
-                handleSessionBack()
-            } else {
-                isEnabled = false
-                try {
-                    this@StreamActivity.onBackPressedDispatcher.onBackPressed()
-                } finally {
-                    isEnabled = true
-                }
-            }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) { handleSessionBack() }
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         window.statusBarColor=UI_BG
@@ -1482,6 +1474,11 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
         field.requestFocus();dialog.show()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
     }
+    // API 24–32 use Activity's legacy callback. API 33+ registers above.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    @Deprecated("Legacy Android Back callback")
+    override fun onBackPressed() = handleSessionBack()
+
     private fun handleSessionBack() {
         if(receiver==null && capabilityProbe!=null){stopReceiver();return}
         if(receiver!=null) {
@@ -1489,7 +1486,7 @@ class StreamActivity : ComponentActivity(), SurfaceHolder.Callback {
             else if(fullscreen)setFullscreen(false)
             else android.app.AlertDialog.Builder(this).setTitle("Disconnect from ${sessionLabel}?")
                 .setNegativeButton("Cancel",null).setPositiveButton("Disconnect"){_,_->stopReceiver()}.show()
-        }
+        } else if (android.os.Build.VERSION.SDK_INT >= 33) finish() else super.onBackPressed()
     }
 
     private fun stopAudio() {
