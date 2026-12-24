@@ -1,10 +1,37 @@
-# Velora
+![Velora — Windows to Android remote desktop and game streaming](banner.svg)
+
+[![Build and test](https://github.com/Pokemonji/Velora/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Pokemonji/Velora/actions/workflows/ci.yml)
+[![MIT license](https://img.shields.io/badge/license-MIT-62efce)](LICENSE)
+[![Good first issues](https://img.shields.io/github/issues/Pokemonji/Velora/good%20first%20issue)](https://github.com/Pokemonji/Velora/labels/good%20first%20issue)
 
 **Experimental open-source remote computing and gaming from a Windows PC to an Android device.** The host is written in Rust and the receiver in Kotlin.
 
 **Developed by ChatGPT under human direction.** The project creator set the requirements, tested builds, provided feedback and made development decisions. OpenAI Codex also assisted with documentation and publication.
 
 [Alpha release](https://github.com/Pokemonji/Velora/releases/tag/v0.1.0-alpha.1) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Pick a contribution
+
+**Can a generic Bluetooth gamepad appear as a different controller on Windows?** Today Velora targets an Xbox 360 device. Help us [compare virtual controller backends](https://github.com/Pokemonji/Velora/issues/7) before we choose another identity.
+
+| If you enjoy… | Start with |
+| --- | --- |
+| Writing or testing | [Streaming glossary](https://github.com/Pokemonji/Velora/issues/1) · [Controller checklist](https://github.com/Pokemonji/Velora/issues/3) |
+| Rust | [First launcher test](https://github.com/Pokemonji/Velora/issues/2) · [GPU copy map](https://github.com/Pokemonji/Velora/issues/8) |
+| Android or networking | [Frame pacing](https://github.com/Pokemonji/Velora/issues/5) · [Loss recovery](https://github.com/Pokemonji/Velora/issues/6) |
+| Benchmarking or security | [1080p60 baseline](https://github.com/Pokemonji/Velora/issues/4) · [Pairing boundaries](https://github.com/Pokemonji/Velora/issues/9) |
+
+Comment on an issue to coordinate, or [start a discussion](https://github.com/Pokemonji/Velora/discussions) with a question. See [public milestones](https://github.com/Pokemonji/Velora/milestones) for the current priorities.
+
+## Try a development build
+
+The tagged alpha is source-only. For more recent test builds, sign in to GitHub, open a successful **main** run under [Build and test](https://github.com/Pokemonji/Velora/actions/workflows/ci.yml?query=branch%3Amain) and scroll to **Artifacts**. Download both archives from the same run. GitHub retains them for 14 days.
+
+- **Windows** — Extract the unsigned test archive into a new folder. Keep all three executables together and start `velora-host-ui.exe`.
+- **Android** — Extract the debug archive. The APK uses a development signing key that may change between builds. Use a dedicated test device. Avoid uninstalling an existing app without backing up its data.
+- **Integrity** — Compare each file with `SHA256SUMS` using `Get-FileHash -Algorithm SHA256 <file>` in PowerShell or `sha256sum -c SHA256SUMS` in the extracted directory. These checks detect file changes. They do not authenticate the publisher.
+
+These are short-lived test artifacts with no end-to-end device validation. Use a non-sensitive desktop. Read [security guidance](SECURITY.md) before [pairing](#pair-and-stream).
 
 ## Start here
 
