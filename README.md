@@ -1,6 +1,24 @@
 # Velora
 
-Velora streams a Windows desktop to an Android device over Tailscale. The Windows host captures and encodes video, while the Android receiver decodes the stream and returns input. Treat this snapshot as experimental. Only pair devices you control.
+**Experimental open-source remote computing and gaming from a Windows PC to an Android device.** The host is written in Rust and the receiver in Kotlin.
+
+**Developed by ChatGPT under human direction.** The project creator set the requirements, tested builds, provided feedback and made development decisions. OpenAI Codex also assisted with documentation and publication.
+
+[Alpha release](https://github.com/Pokemonji/Velora/releases/tag/v0.1.0-alpha.1) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+## Start here
+
+This is a source alpha for developers and testers. Both transports can stutter and lose frames. **1080p over UDP is highly unstable.** Start with TCP at 720p on devices you own. Stable 1080p60 is the next goal. Pairing and session security need independent validation.
+
+| Area | Present in source | What still needs testing |
+| --- | --- | --- |
+| Video | Windows capture, Direct3D 11 conversion and hardware H.264 encoder selection | GPU and driver compatibility |
+| Receiver | Android MediaCodec decoding and surface presentation | Hardware acceleration on each device, frame pacing and latency |
+| Transport | TCP and experimental UDP video, FEC repair and retransmission logic | Loss recovery, queue pressure and keyframe frequency |
+| Audio and input | Audio capture and playback, gamepad forwarding and ViGEm Xbox 360 emulation | Sync, reconnects and driver compatibility |
+| Connectivity | Tailscale IPv4 checks and key-based pairing | Authentication coverage across channels and reconnects |
+
+These are implementation observations. No end-to-end build or device combination is certified for this release. The paired application requires Tailscale, including when both devices share Wi-Fi. Direct LAN support and selectable virtual controller identities are proposals.
 
 ## Build the Windows host
 
@@ -27,8 +45,14 @@ Open `android/client` in Android Studio with Android SDK 37 and JDK 25 available
 
 The launcher protects saved pairing keys with Windows DPAPI. Use **Forget pairing** to remove a saved host key. Pair again after switching Android installations.
 
-## AI-Assisted Development
+## Troubleshooting
 
-Velora was developed with assistance from OpenAI’s ChatGPT and Codex, supporting engineering, debugging, optimization, and documentation.
+- **No connection** — Check that the phone sees exactly one eligible VPN address, the host sees the peer in Tailscale and both sides use the same port. Start the receiver first.
+- **Video freezes** — Return to TCP at 720p. Record whether audio and input continue. Compare the same scene on both transports before changing bitrate.
+- **No gamepad** — Confirm Android recognizes the physical controller, then check for the virtual Xbox 360 device on Windows. Review driver provenance before installing any kernel driver.
 
-See the [roadmap](ROADMAP.md) and [contribution guide](CONTRIBUTING.md).
+## Help build Velora
+
+Developers, testers and translators are welcome. Start by documenting a reproducible stutter case, testing controller hotplug or reviewing the pairing flow. [Open an issue](https://github.com/Pokemonji/Velora/issues/new/choose) or send a focused pull request. Report security problems privately.
+
+Original Velora code uses the [MIT license](LICENSE). See [dependency and licensing notes](docs/LICENSES.md) before redistribution.
