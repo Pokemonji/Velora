@@ -25,10 +25,10 @@ Open `android/client` in Android Studio with Android SDK 37 and JDK 25 available
 3. Enter the phone's Tailscale IPv4 address in the launcher. Match the video port on both devices (default 47990).
 4. Tap **Start receiving** on Android, then start the Windows stream. If the capability check fails, check the receiver and tailnet rules for TCP port 47992 (video port plus two). Avoid public port forwarding.
 
-The launcher protects saved pairing keys with Windows DPAPI. Use **Forget pairing** to remove a saved host key. The renamed Android package installs separately from older builds. Pair again after switching.
+The launcher protects saved pairing keys with Windows DPAPI. Use **Forget pairing** to remove a saved host key. Pair again after switching Android installations.
 
-## Development credits
+## AI-Assisted Development
 
-This edition is based on the supplied Project Rust source. OpenAI Codex assisted with the Velora rename, public source selection, documentation and secret scanning. Earlier AI involvement is undocumented.
+Velora was developed with assistance from OpenAI’s ChatGPT and Codex, supporting engineering, debugging, optimization, and documentation.
 
 See the [roadmap](ROADMAP.md) and [contribution guide](CONTRIBUTING.md).
