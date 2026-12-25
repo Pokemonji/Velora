@@ -5,7 +5,7 @@ Velora welcomes community developers, testers, accessibility reviewers and trans
 ## Choose a first contribution
 
 - **No hardware required** — Trace one packet path in the [architecture guide](docs/ARCHITECTURE.md), improve a confusing setup step or add a deterministic parser test.
-- **Windows and Android available** — Compare TCP and UDP with a repeatable motion scene or test whether disconnecting a gamepad leaves a held button active.
+- **Windows and Android available** — Compare TCP and UDP with a repeatable motion scene or follow the [controller hotplug checklist](docs/CONTROLLER_HOTPLUG.md) to check for stuck inputs and duplicate devices.
 - **Driver experience** — Propose a virtual controller capability matrix covering signing, support, licensing and fallback behavior.
 
 Check [existing issues](https://github.com/Pokemonji/Velora/issues) and the [roadmap](ROADMAP.md). Discuss protocol, security or driver changes before a large implementation. Follow [private reporting guidance](SECURITY.md) for security concerns.
