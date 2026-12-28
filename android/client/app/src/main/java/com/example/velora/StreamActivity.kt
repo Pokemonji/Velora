@@ -470,8 +470,7 @@ private class VideoReceiver(
                     hybridRenderer = renderer
                     val reception = HybridUdpReception(udp, host, sourcePort,
                         active, peerClosed, connectedAt, queue)
-                    var lastRequest = System.nanoTime()-750_000_000L
-                    var waitingSince=0L
+                    val keyframeGate = KeyframeRequestGate()
                     var requests = 0L
                     var lastUpdate = 0L
 
@@ -513,13 +512,10 @@ private class VideoReceiver(
                             if (error != null) throw IllegalStateException(error)
                             Thread.sleep(5)
                             val now = System.nanoTime()
-                            if(queue.snapshot().waitingForKey && reception.snapshot().firstPacketMs>=0L) {
-                                if(waitingSince==0L)waitingSince=now
-                                if(now-waitingSince>=10_000_000L&&now-lastRequest>=250_000_000L) {
-                                    if(requestKeyframe.compareAndSet(false,true))requests++
-                                    lastRequest=now
-                                }
-                            } else waitingSince=0L
+                            val waiting = queue.snapshot().waitingForKey && reception.snapshot().firstPacketMs >= 0L
+                            if (keyframeGate.due(now, waiting) && requestKeyframe.compareAndSet(false, true)) {
+                                requests++
+                            }
                             if (now-lastUpdate >= 50_000_000L) {
                                 updateRx()
                                 lastUpdate = now

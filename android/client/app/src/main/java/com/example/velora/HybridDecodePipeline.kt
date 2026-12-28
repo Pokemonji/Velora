@@ -425,3 +425,28 @@ private class AdaptiveFeedback(
         }
     }
 }
+
+// Called only by the session monitor, using the same monotonic clock as reception.
+internal class KeyframeRequestGate {
+    private var waitingSince: Long? = null
+    private var lastRequest: Long? = null
+
+    fun due(now: Long, waiting: Boolean): Boolean {
+        if (!waiting) {
+            waitingSince = null
+            return false
+        }
+        val start = waitingSince ?: now.also { waitingSince = it }
+        if (now - start < 10_000_000L) return false
+        val last = lastRequest
+        // The host may hold a request until 350 ms after its last refresh.
+        // Give that refresh delivery time before retrying the same wait.
+        // A separate loss keeps the control channel's original 250 ms limit.
+        if (last != null) {
+            val retryNs = if (last >= start) 500_000_000L else 250_000_000L
+            if (now - last < retryNs) return false
+        }
+        lastRequest = now
+        return true
+    }
+}
