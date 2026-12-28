@@ -962,6 +962,17 @@ mod tests {
         assert!(c.iter().any(|v|(v.1,v.2)==(1280,720)));
     }
     #[test]
+    fn enforces_video_port_boundaries() {
+        let mut opts=Options::default();
+        opts.phone = Ipv4Addr::new(100, 64, 0, 1).to_string(); // Synthetic peer for argument validation only
+        // The video port is the base of a three-port block: audio uses port + 1
+        // and the capability probe uses port + 2, so the highest base is 65535 - 2.
+        for (port,accepted) in [(1024,false),(1025,true),(65533,true),(65534,false)] {
+            opts.port=port;
+            assert_eq!(opts.arguments().is_ok(),accepted,"video port {port}");
+        }
+    }
+    #[test]
     fn rejects_missing_public_and_lan_addresses() {
         let mut opts=Options::default();
         assert!(opts.phone.is_empty());
