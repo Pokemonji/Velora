@@ -134,6 +134,11 @@ internal class RemoteDesktopInput {
         value.take(64).forEach { ch -> if (ch >= ' ') send(7, ch.code) }
     }
     fun tapKey(key: Int) { send(1,key,1); send(1,key,0) }
+    // Press in order and release in reverse, so modifiers wrap the final key.
+    fun tapChord(keys: IntArray) {
+        for (key in keys) send(1,key,1)
+        for (key in keys.reversedArray()) send(1,key,0)
+    }
     private fun setButtons(newMask: Int) {
         val old = buttons
         buttons = newMask and 7
