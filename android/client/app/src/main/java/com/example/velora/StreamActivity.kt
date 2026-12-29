@@ -127,16 +127,19 @@ private class AvcDecoder(private val surface: Surface, private val settings: Dec
     private var width = 0
     private var height = 0
     private var lastId = -1L
-    private val bufferInfo = MediaCodec.BufferInfo()
+    private var output: TcpOutputPump? = null
+    fun checkOutput() { output?.checkHealth() }
     private val metrics = RenderStats()
     fun metricsLine(received: Long) = metrics.line(received, rendered)
     fun close() { reset(); metrics.close() }
-    var rendered = 0L
+    @Volatile var rendered = 0L
         private set
     var codecName = ""
         private set
 
     fun reset(reason: String = "session ended") {
+        output?.close()
+        output = null
         val old = codec
         codec = null
         metrics.invalidate()
@@ -183,6 +186,16 @@ private class AvcDecoder(private val surface: Surface, private val settings: Dec
             "Decoder configured in ${(System.nanoTime() - configStart) / 1_000_000L} ms")
         codec = decoder
         metrics.attach(decoder)
+        val info = MediaCodec.BufferInfo()
+        // Release frames as soon as decoding completes, even mid-packet or
+        // during network silence. Only this worker dequeues codec output.
+        output = TcpOutputPump {
+            val index = decoder.dequeueOutputBuffer(info, 10_000L)
+            if (index >= 0) {
+                decoder.releaseOutputBuffer(index, System.nanoTime())
+                rendered++
+            }
+        }
         codecName = decoder.name
         width = frame.width
         height = frame.height
@@ -199,11 +212,11 @@ private class AvcDecoder(private val surface: Surface, private val settings: Dec
 
         val current = codec ?: return false
         // A briefly busy decoder is normal, particularly just after configuration.
-        // Drain its output while waiting for input instead of losing reference frames.
+        // The output worker keeps releasing buffers while input waits.
         val deadline = System.nanoTime() + waitNanos
         var index: Int
         do {
-            drain()
+            checkOutput()
             index = current.dequeueInputBuffer(5000)
         } while (index < 0 && System.nanoTime() < deadline)
         if (index < 0) {
@@ -219,22 +232,11 @@ private class AvcDecoder(private val surface: Surface, private val settings: Dec
         input.put(frame.data)
         metrics.note(frame.pts, arrivalNanos)
         current.queueInputBuffer(index, 0, frame.data.size, frame.pts, 0)
-        drain()
+        checkOutput()
         return true
     }
 
-    fun drain() {
-        val current = codec ?: return
-        repeat(8) {
-            val index = current.dequeueOutputBuffer(bufferInfo, 0)
-            if (index >= 0) {
-                current.releaseOutputBuffer(index, System.nanoTime())
-                rendered++
-            } else if (index != MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                return
-            }
-        }
-    }
+
 }
 
 private class VideoReceiver(
@@ -331,7 +333,7 @@ private class VideoReceiver(
         }
 
         // Retain the partially read TCP message across idle timeouts.
-        // This also lets MediaCodec output drain even when the desktop stops changing.
+        // Check worker failures even when the desktop stops changing.
         fun readExact(input: InputStream, bytes: ByteArray, length: Int): Boolean {
             var offset = 0
             while (active.get() && offset < length) {
@@ -340,7 +342,7 @@ private class VideoReceiver(
                     if (n < 0) return false
                     offset += n
                 } catch (_: SocketTimeoutException) {
-                    decoder.drain()
+                    decoder.checkOutput()
                     report()
                 }
             }
@@ -391,7 +393,7 @@ private class VideoReceiver(
             connectedAt = System.nanoTime()
             health.phase="ACTIVE"
             if (!active.get()) return
-            connected.soTimeout = 5
+            connected.soTimeout = 50
             connected.tcpNoDelay = true
             outgoing = Thread({
                 try {
@@ -422,7 +424,7 @@ private class VideoReceiver(
                     }
                 }
             }, "Velora-controller").also { it.start() }
-            val input = connected.getInputStream()
+            val input = connected.getInputStream().buffered(32 * 1024)
             val reassembler = Reassembler()
             val sizeBytes = ByteArray(2)
             val buffer = ByteArray(1200)
@@ -550,7 +552,7 @@ private class VideoReceiver(
                 report()
             }
             if (active.get()) {
-                repeat(10) { decoder.drain(); Thread.sleep(10) }
+                repeat(10) { decoder.checkOutput(); Thread.sleep(10) }
                 report(true)
                 if(connectedAt!=0L && firstOutputMs<0) throw IllegalStateException("Host closed without decoded output; frames=$complete")
                 throw IllegalStateException("Host connection closed; frames=$complete, IDR=$keyframes")
