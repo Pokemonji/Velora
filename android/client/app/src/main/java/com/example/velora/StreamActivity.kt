@@ -688,6 +688,7 @@ class StreamActivity : Activity(), SurfaceHolder.Callback {
     private lateinit var statsOverlay: TextView
     private lateinit var desktopMode: CheckBox
     private val desktopInput = RemoteDesktopInput()
+    private val streamWifiLock by lazy { StreamWifiLock(this) }
     private var fullscreen = false
     private var showStats = true
     private lateinit var address: EditText
@@ -1296,6 +1297,7 @@ class StreamActivity : Activity(), SurfaceHolder.Callback {
             }
         }
         capabilityProbe=probe
+        streamWifiLock.acquire()
         probe.start()
         beginAttempt(host,probe,false)
     }
@@ -1493,6 +1495,7 @@ class StreamActivity : Activity(), SurfaceHolder.Callback {
     }
 
     private fun stopReceiver() {
+        streamWifiLock.release()
         capabilityProbe?.close();capabilityProbe=null;retrying=false
         stopAudio()
         localInputAllowed=true
