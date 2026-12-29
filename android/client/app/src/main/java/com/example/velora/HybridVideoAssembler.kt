@@ -200,6 +200,7 @@ internal class HybridVideoAssembler {
     private var repairJitterMs = 0L
     private var lastNackId = -1L
     private var nackAttempts = 0
+    private var lastNackAt = 0L
 
     fun updateRtt(rttMs: Long, jitterMs: Long) {
         repairRttMs = rttMs.coerceIn(1L, 1000L)
@@ -226,20 +227,21 @@ internal class HybridVideoAssembler {
         // a full 12 ms without novel fragments is evidence of a real gap.
         if (a != null && partial.lastKey() == next && now-a.lastProgress < 12_000_000L)
             return null
-        // Reserve a round trip plus margin. Do not send repairs whose predicted
-        // arrival is already beyond the receiver's bounded deadline.
-        if (deadlineNs()-age < (repairRttMs+4L)*1_000_000L) return null
+        // Leave room for the response even when RTT varies. A retry must fit
+        // inside the same deadline as the original request.
+        val repairTimeNs = (repairRttMs + maxOf(4L, 2 * repairJitterMs)) * 1_000_000L
+        if (deadlineNs() - age < repairTimeNs || a == null) return null
         if (lastNackId != next) {
             lastNackId = next
             nackAttempts = 0
         }
-        // RSP_UDP_V4: do not request an entire lost picture through a
-        // single fragment. RS2 is the first recovery tier; one targeted
-        // retransmission is the second, only if the entire missing set fits.
-        if (nackAttempts>=1 || a==null) return null
-        val missing=a.seen.indices.asSequence().filter{!a.seen[it]}.take(33).toList().toIntArray()
-        if(missing.isEmpty()||missing.size>32)return null
+        if (nackAttempts >= 2) return null
+        if (nackAttempts == 1 && now - lastNackAt < maxOf(16_000_000L, repairTimeNs)) return null
+
+        val missing = a.seen.indices.asSequence().filter { !a.seen[it] }.take(33).toList().toIntArray()
+        if (missing.isEmpty() || missing.size > 32) return null
         nackAttempts++
+        lastNackAt = now
         return Pair(next, missing)
     }
 
@@ -404,7 +406,7 @@ private fun adaptiveVideoSelfTest() {
     gap.accept(packet(1,0,1),t+9_000_000L)
     check(checkNotNull(gap.repairRequest(t+9_000_000L)).second.contentEquals(intArrayOf(1)))
     check(gap.repairRequest(t+19_000_000L) == null)
-    check(gap.repairRequest(t+21_000_000L) == null) // at most one targeted request
+    check(gap.repairRequest(t+21_000_000L) == null)
     check(gap.repairRequest(t+22_000_000L) == null)
     gap.accept(packet(0,1,3),t+23_000_000L)
     check(gap.poll(t+23_000_000L)?.id == 0L)
@@ -438,14 +440,15 @@ internal fun v4RepairSelfTest() {
     check(window.expired==0L && window.poll(t+64_000_000L)==null)
     window.accept(packet(0,1,2),t+70_000_000L)
     for(i in 0L..8L) check(window.poll(t+70_000_000L)?.id==i)
-    // Budgeted selective repair only once.
+    // A retry targets only the fragments still missing.
     val gap=HybridVideoAssembler()
     gap.updateRtt(8,1)
     gap.accept(packet(0,0,3),t)
     gap.accept(packet(1,0,1),t+8_000_000L)
     check(gap.repairRequest(t+9_000_000L)?.second?.contentEquals(intArrayOf(1,2))==true)
-    check(gap.repairRequest(t+25_000_000L)==null)
-    gap.accept(packet(0,2,3),t+26_000_000L)
+    gap.accept(packet(0,2,3),t+24_000_000L)
+    check(gap.repairRequest(t+25_000_000L)?.second?.contentEquals(intArrayOf(1))==true)
+    check(gap.repairRequest(t+26_000_000L)==null)
     gap.accept(packet(0,1,3),t+27_000_000L)
     check(gap.poll(t+28_000_000L)?.id==0L)
     check(gap.poll(t+28_000_000L)?.id==1L)
