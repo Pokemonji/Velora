@@ -1416,7 +1416,7 @@ class StreamActivity : Activity(), SurfaceHolder.Callback {
                 menu.menu.add(0,5,4,if(desktopInput.directTouch)"Use trackpad" else "Use direct touch")
                 menu.menu.add(0,6,5,"Type on Windows")
                 menu.menu.add(0,7,6,"Paste phone text…")
-                menu.menu.add(0,8,7,"Special keys…")
+                menu.menu.add(0,8,7,"Keys and shortcuts…")
             }
         }
         menu.menu.add(0,9,8,"Connection details")
@@ -1445,10 +1445,9 @@ class StreamActivity : Activity(), SurfaceHolder.Callback {
 
     private fun specialKeys() {
         if(receiver==null||!desktopInput.enabled||!localInputAllowed)return
-        val names=arrayOf("Escape","Enter","Tab","Windows / Start","Backspace")
-        val keys=intArrayOf(0x1b,0x0d,0x09,0x5b,0x08)
-        android.app.AlertDialog.Builder(this).setTitle("Send a key to Windows")
-            .setItems(names){_,index->if(receiver!=null&&localInputAllowed)desktopInput.tapKey(keys[index])}
+        val names=WINDOWS_SHORTCUTS.map{it.label}.toTypedArray()
+        android.app.AlertDialog.Builder(this).setTitle("Send keys to Windows")
+            .setItems(names){_,index->if(receiver!=null&&localInputAllowed)desktopInput.tapChord(WINDOWS_SHORTCUTS[index].keys)}
             .setNegativeButton("Cancel",null).show()
     }
     private fun typeText(paste:Boolean=false) {
