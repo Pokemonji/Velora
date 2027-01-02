@@ -7,6 +7,7 @@ import android.media.MediaFormat
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Log
 import android.view.Surface
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
@@ -313,6 +314,10 @@ internal class HybridAsyncRenderer(
     private val callbackHandler = Handler(callbackThread.looper)
     private val stats = HybridRenderTelemetry()
 
+    // Enable before connecting with adb shell setprop log.tag.VeloraCadence DEBUG.
+    // Only aggregate timings and counts go to logcat, never media or identifiers.
+    private val trace = if (Log.isLoggable("VeloraCadence", Log.DEBUG)) FrameCadenceTrace() else null
+
     // Handler-owned fields. Stale callbacks from old codec instances are ignored.
     private var codec: MediaCodec? = null
     private var generation = -1L
@@ -331,7 +336,10 @@ internal class HybridAsyncRenderer(
     private val inputs = ArrayDeque<Int>()
 
     fun snapshot(): HybridRenderSnapshot = stats.snapshot()
-    fun metricsLine(received: Long): String = stats.line(received)
+    fun metricsLine(received: Long): String {
+        trace?.let { Log.d("VeloraCadence", it.summary()) }
+        return stats.line(received)
+    }
     fun start() {
         queue.setWakeListener { wake() }
         wake()
@@ -390,6 +398,7 @@ internal class HybridAsyncRenderer(
         lastId=-1L
         first=item
         clock.resetTiming()
+        trace?.reset(token)
         stats.warmed()
         return true
     }
@@ -402,6 +411,7 @@ internal class HybridAsyncRenderer(
         override fun onOutputBufferAvailable(owner: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
             if (closing.get() || owner !== codec) return
             try {
+                val outputNs = if (trace != null) System.nanoTime() else 0L
                 val config = (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
                 val emptyEnd = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0 && info.size == 0
                 if (config || emptyEnd) {
@@ -411,6 +421,7 @@ internal class HybridAsyncRenderer(
                 val valid=queue.isGenerationCurrent(generation)&&surface.isValid&&info.presentationTimeUs>=minimumOutputPts
                 if(!valid){
                     owner.releaseOutputBuffer(index,false)
+                    trace?.output(info.presentationTimeUs, outputNs, FrameCadenceTrace.Outcome.INVALID)
                     stats.output(token,info.presentationTimeUs,false,false,0L,false)
                 }else{
                     val now=System.nanoTime()
@@ -425,6 +436,8 @@ internal class HybridAsyncRenderer(
                     if(!decision.show) owner.releaseOutputBuffer(index,false)
                     else if(timestamp==null) owner.releaseOutputBuffer(index,now)
                     else owner.releaseOutputBuffer(index,timestamp)
+                    trace?.output(info.presentationTimeUs, outputNs,
+                        if (decision.show) FrameCadenceTrace.Outcome.SUBMITTED else FrameCadenceTrace.Outcome.PACING)
                     stats.output(token,info.presentationTimeUs,decision.show,!decision.show,
                         if(timestamp==null)0L else (timestamp-now).coerceAtLeast(0L),false)
                     if(decision.show)failures=0
@@ -464,9 +477,11 @@ internal class HybridAsyncRenderer(
                 val newToken = ++token
                 c.setCallback(codecCallback(), handler)
                 c.configure(format, surface, null, 0)
+                trace?.reset(newToken)
                 stats.attach(newToken, c.name, low)
                 try {
                     c.setOnFrameRenderedListener({ _, pts, nanos ->
+                        trace?.rendered(newToken, pts, nanos)
                         stats.rendered(newToken, pts, nanos)
                     }, callbackHandler)
                     stats.callbacksEnabled(newToken)
@@ -527,6 +542,7 @@ internal class HybridAsyncRenderer(
             buffer.clear()
             buffer.put(p.bytes)
             stats.input(token, p.pts, item.arrivalNanos)
+            trace?.input(p.pts, item.arrivalNanos, System.nanoTime(), queue.snapshot().depth)
             current.queueInputBuffer(index, 0, p.bytes.size, p.pts, 0)
             lastId = p.id
             lastInputPts=p.pts
